@@ -4,17 +4,18 @@ import { useAuth } from "../../../Context/Auth/AuthContext";
 import axios from "axios"
 
 const LoginForm = () => {
-  const { login, token } = useAuth();
+  const { login, token, isInitializing } = useAuth();
   const [userName, setUserName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (token) {
+    // Only redirect once the stored session has been verified by the server
+    if (!isInitializing && token) {
       navigate("/Admin", { replace: true });
     }
-  }, [token, navigate]);
+  }, [token, isInitializing, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -55,7 +56,7 @@ const LoginForm = () => {
       // localStorage.setItem("lastActive", Date.now().toString());
 
       // Redirect to admin dashboard
-      navigate("/admin");
+      navigate("/Admin", { replace: true });
     } catch (err) {
       setError("Invalid username or password");
     }

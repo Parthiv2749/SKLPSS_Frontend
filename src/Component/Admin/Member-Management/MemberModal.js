@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useOptions } from "../../../hooks/useOptions";
+import { apiErrorMessage } from "../../../utils/apiError";
+import SkillsInput from "../reusable/SkillsInput";
 import { 
   X, 
   User, 
@@ -22,6 +24,7 @@ const MemberModal = ({ mode, formData, setFormData, onCancel, onSave, isGuest })
   const [errors, setErrors] = useState({});
   const {
     position,
+    skills: skillOptions,
     refresh,
     loading: optionsLoading,
     errors: optionErrors
@@ -176,6 +179,9 @@ const MemberModal = ({ mode, formData, setFormData, onCancel, onSave, isGuest })
     appendIfValid("Island", formData.Island);
     appendIfValid("District", formData.District);
     appendIfValid("Occupation", formData.Occupation);
+    // Always sent (even empty) so removing every skill while editing really clears them
+    const skillList = Array.isArray(formData.Skills) ? formData.Skills : [];
+    payload.append("Skills", skillList.join(", "));
 
     if (formData.Image instanceof File) {
       payload.append("profileImage", formData.Image);
@@ -196,13 +202,11 @@ const MemberModal = ({ mode, formData, setFormData, onCancel, onSave, isGuest })
         },
       });
 
-      onSave(response.data);
+      refresh("SkillsList"); // new skills typed here now appear in everyone's suggestion list
+      onSave({ ...response.data, Skills: skillList });
     } catch (error) {
       console.error("Error submitting form:", error);
-      const message =
-        error.response?.data?.detail ||
-        `Failed to ${isEdit ? "update" : "add"} member. Please try again.`;
-      alert(message);
+      alert(apiErrorMessage(error, `Failed to ${isEdit ? "update" : "add"} member. Please try again.`));
     }
   };
 
@@ -460,13 +464,22 @@ const MemberModal = ({ mode, formData, setFormData, onCancel, onSave, isGuest })
                     className="w-full bg-[#FDF8F3]/50 border border-gray-300 focus:border-[#F48F0F] focus:ring-2 focus:ring-[#F48F0F]/20 rounded-xl px-3 py-2 text-sm transition outline-none cursor-pointer"
                   >
                     <option value="">-- Select Designation --</option>
-                    {position
-                      .filter((pos) => pos[0] !== 6)
-                      .map((pos) => (
-                        <option key={pos[0]} value={pos[0]}>
-                          {pos[1]}
-                        </option>
-                      ))}
+                    {[
+                      ["committee", "Committee"],
+                      ["member", "Member"],
+                    ].map(([t, label]) => {
+                      const opts = position.filter((pos) => pos[5] === t);
+                      if (opts.length === 0) return null;
+                      return (
+                        <optgroup key={t} label={label}>
+                          {opts.map((pos) => (
+                            <option key={pos[0]} value={pos[0]}>
+                              {pos[1]}
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
                   </select>
                 ) : (
                   <div className="flex gap-2">
@@ -528,6 +541,18 @@ const MemberModal = ({ mode, formData, setFormData, onCancel, onSave, isGuest })
                   className="w-full bg-[#FDF8F3]/50 border border-gray-300 focus:border-[#F48F0F] focus:ring-2 focus:ring-[#F48F0F]/20 rounded-xl px-3 py-2 text-sm transition outline-none"
                 />
               </div>
+            </div>
+
+            {/* Skills (many per person) */}
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Skills <span className="text-gray-400 font-normal">(Optional)</span>
+              </label>
+              <SkillsInput
+                value={Array.isArray(formData.Skills) ? formData.Skills : []}
+                onChange={(next) => setFormData((prev) => ({ ...prev, Skills: next }))}
+                suggestions={skillOptions}
+              />
             </div>
           </div>
 

@@ -8,6 +8,7 @@ import UploadDocumentModal from "./UploadDocumentModal";
 import EditDocumentModal from "./EditDocumentModal";
 import DeleteConfirmation from "../reusable/DeleteConfirmation";
 import useDebounce from "../../../hooks/useDebounce";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
 
 const DocumentManagement = () => {
   const [documents, setDocuments] = useState([]);
@@ -23,6 +24,8 @@ const DocumentManagement = () => {
 
   const debouncedSearchTerm = useDebounce(searchTerm, 400);
 
+  const paging = useServerPagination([debouncedSearchTerm, filters.category, filters.status]);
+
   const fetchDocuments = async (nameVal = debouncedSearchTerm, filterOpts = filters) => {
     try {
       const res = await axios.get(
@@ -32,8 +35,8 @@ const DocumentManagement = () => {
             name: nameVal || undefined,
             category: filterOpts.category || undefined,
             status: filterOpts.status || undefined,
-            offset: 0,
-            limit: 1000,
+            offset: paging.offset,
+            limit: paging.pageSize,
           },
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -41,6 +44,7 @@ const DocumentManagement = () => {
         }
       );
       setDocuments(res.data);
+      paging.setTotal(totalFromResponse(res, res.data.length));
     } catch (err) {
       console.error("Failed to fetch documents", err);
     }
@@ -48,7 +52,8 @@ const DocumentManagement = () => {
 
   useEffect(() => {
     fetchDocuments(debouncedSearchTerm, filters);
-  }, [debouncedSearchTerm, filters.category, filters.status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm, filters.category, filters.status, paging.fetchKey]);
 
   const handleDelete = async () => {
     try {
@@ -60,10 +65,8 @@ const DocumentManagement = () => {
           },
         }
       );
-      setDocuments((prev) =>
-        prev.filter((d) => d.DocumentId !== deleteTarget.DocumentId)
-      );
       setDeleteTarget(null);
+      paging.reload(); // refetch the current page
     } catch {
       alert("Failed to delete document");
     }
@@ -87,6 +90,7 @@ const DocumentManagement = () => {
         {/* Table */}
         <DocumentTable
           documents={documents}
+          pagination={paging.props}
           onEdit={setEditTarget}
           onDelete={setDeleteTarget}
           searchTerm={searchTerm}

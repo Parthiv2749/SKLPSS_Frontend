@@ -1,6 +1,7 @@
 
 
 import React, { useEffect, useState } from "react";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import SidebarLayout from "../reusable/SidebarLayout";
 import CustomTable from "../reusable/CustomTable";
@@ -195,13 +196,16 @@ const Settings = () => {
           }
   }
 
+  const userPaging = useServerPagination([debouncedUserSearchTerm, userRoleFilter]);
+
   async function fetchUsers(usernameVal = debouncedUserSearchTerm, roleVal = userRoleFilter) {
           try {
             const response = await axios.get(
               `${process.env.REACT_APP_NETWORK}/users`,
               {
                 params: { 
-                  limit: 1000,
+                  offset: userPaging.offset,
+                  limit: userPaging.pageSize,
                   username: usernameVal || undefined,
                   role: roleVal || undefined
                 },
@@ -213,6 +217,7 @@ const Settings = () => {
             
             let userData = response.data;
             setUsers(userData);
+            userPaging.setTotal(totalFromResponse(response, userData.length));
           } catch (error) {
             console.error("Error fetching data:", error);
           }
@@ -224,7 +229,8 @@ const Settings = () => {
 
   useEffect(() => {
     fetchUsers(debouncedUserSearchTerm, userRoleFilter);
-  }, [debouncedUserSearchTerm, userRoleFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedUserSearchTerm, userRoleFilter, userPaging.fetchKey]);
 
   const roleCols = [
     {
@@ -366,6 +372,7 @@ const Settings = () => {
         <section className="space-y-4">
           <h3 className="text-lg font-semibold text-[#292929]">Users</h3>
           <CustomTable
+            pagination={userPaging.props}
             cols={userCols}
             rows={users.map((user) => ({
               ...user,

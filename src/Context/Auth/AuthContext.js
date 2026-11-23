@@ -6,7 +6,7 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem("token") || null);
-  const [refreshToken, setRefreshToken] = useState(localStorage.getItem("refreshToken") || null);
+  const [, setRefreshToken] = useState(localStorage.getItem("refreshToken") || null);
   const [permissions, setPermissions] = useState(() => {
     const stored = localStorage.getItem("permissions");
     return stored ? JSON.parse(stored) : [];
@@ -48,45 +48,53 @@ export const AuthProvider = ({ children }) => {
     // navigate("/login", { replace: true });
   };
 
+  // Asks the server whether the stored session is still valid. Returns the new access token or null.
+  // Permissions are re-read from the server so a tampered localStorage value is overwritten.
   const refreshAccessToken = useCallback(async () => {
-    if (!refreshToken) return null;
+    const storedRefresh = localStorage.getItem("refreshToken");
+    if (!storedRefresh) {
+      logout();
+      return null;
+    }
 
-    // console.log("🔄 Attempting to refresh access token...");
     try {
       const response = await axios.post(
         `${process.env.REACT_APP_NETWORK}/refresh`,
-        refreshToken,
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
+        storedRefresh,
+        { headers: { "Content-Type": "application/json" } }
       );
 
       const newAccessToken = response.data.access_token;
       localStorage.setItem("token", newAccessToken);
       setToken(newAccessToken);
-      // console.log("✅ Token refreshed successfully");
+      if (Array.isArray(response.data.permissions)) {
+        localStorage.setItem("permissions", JSON.stringify(response.data.permissions));
+        setPermissions(response.data.permissions);
+      }
       return newAccessToken;
     } catch (err) {
-      console.error("❌ Error refreshing token:", err.response?.data || err.message);
+      console.error("Error refreshing token:", err.response?.data || err.message);
       logout();
       return null;
     }
-  }, [refreshToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const hasRefreshed = useRef(false);
+  // Validate any stored session once on page load. Until this finishes, isInitializing stays true
+  // so nothing protected is rendered and the login page does not auto-redirect on a stale token.
+  const hasValidated = useRef(false);
 
   useEffect(() => {
-    const tryRefreshOnLoad = async () => {
-      if (!hasRefreshed.current && token) {
-        hasRefreshed.current = true;
+    if (hasValidated.current) return;
+    hasValidated.current = true;
+    const validate = async () => {
+      if (localStorage.getItem("token")) {
         await refreshAccessToken();
       }
       setIsInitializing(false);
     };
-    tryRefreshOnLoad();
-  }, [token, refreshAccessToken]);
+    validate();
+  }, [refreshAccessToken]);
 
   return (
     <AuthContext.Provider value={{ token, refreshAccessToken, login, logout, permissions, user, isInitializing }}>

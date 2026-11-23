@@ -56,7 +56,8 @@ function RouteMmgmt() {
         <Route path="/Admin/events" element={<PrivateRoute ><Event /></PrivateRoute>} />
         <Route path="/Admin/events/Manage_Categories" element={<PrivateRoute><ManageCategories /></PrivateRoute>} />
         <Route path="/Admin/Gallery" element={<PrivateRoute><Managegallery /></PrivateRoute>} />
-        <Route path="/Admin/Members" element={<PrivateRoute><ManageMembers /></PrivateRoute>} />
+        <Route path="/Admin/Members" element={<PrivateRoute><ManageMembers type="member" /></PrivateRoute>} />
+        <Route path="/Admin/Committee" element={<PrivateRoute><ManageMembers type="committee" /></PrivateRoute>} />
         <Route path="/Admin/Guests" element={<PrivateRoute><ManageGuests /></PrivateRoute>} />
         <Route path="/Admin/:Type/:Id" element={<PrivateRoute><EventForm /></PrivateRoute>} />
         <Route path="/Admin/Edit-Gallery/:Id" element={<PrivateRoute><ManagePhotos /></PrivateRoute>} />

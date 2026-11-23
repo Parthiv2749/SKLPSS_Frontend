@@ -22,14 +22,9 @@ const ManageCategories = () => {
 
   const debouncedSearchTerm = useDebounce(searchTerm, 400);
 
-  const handleSave = (cat) => {
-    
-    setCategoryList((prev) => {
-
-    return prev.some((c) => c.id === cat.id)
-        ? prev.map((c) => (c.id === cat.id ? cat : c))
-        : [...prev, cat];
-    });
+  // After add/edit the list is reloaded from the server (so counts etc. are always current)
+  const handleSave = () => {
+    setRefresh((r) => !r);
   };
 
   async function handleDelete(){

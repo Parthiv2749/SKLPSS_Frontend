@@ -1,9 +1,10 @@
 import React from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../Auth/AuthContext";
 
 const PrivateRoute = ({ children, requiredPermissions = [] }) => {
   const { token, permissions, isInitializing } = useAuth();
+  const location = useLocation();
   
   if (isInitializing) {
     return (
@@ -13,16 +14,18 @@ const PrivateRoute = ({ children, requiredPermissions = [] }) => {
     );
   }
 
+  // Not signed in (or the server rejected the stored session): go to login
+  if (!token) {
+    return <Navigate to="/AdminLogin" replace state={{ from: location }} />;
+  }
+
+  // Signed in but missing a permission this page needs: do not bounce to login (that loops),
+  // send them to the dashboard instead.
   const hasPermission = requiredPermissions.every((perm) =>
     permissions.includes(perm)
   );
-
-  if (!token) {
-    return <Navigate to="/AdminLogin" />;
-  }
-
   if (!hasPermission) {
-    return <Navigate to="/AdminLogin"  />;
+    return <Navigate to="/Admin" replace />;
   }
 
   return children;

@@ -7,6 +7,7 @@ import events from "../../../assets/eventsarray";
 import DeleteConfirmation from "../reusable/DeleteConfirmation";
 import axios from "axios";
 import useDebounce from "../../../hooks/useDebounce";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
 
 async function getEventsData({ offset = 0, limit = 100, search, category, status, fromDate, toDate } = {}) {
   try {
@@ -55,8 +56,12 @@ const ManageEvents = () => {
 
   const debouncedSearchTerm = useDebounce(searchTerm, 400);
 
+  const paging = useServerPagination([debouncedSearchTerm, filters.category, filters.status, filters.fromDate, filters.toDate]);
+
   async function fetchEvents(searchVal = debouncedSearchTerm, filterOpts = filters) {
     const result = await getEventsData({
+      offset: paging.offset,
+      limit: paging.pageSize,
       search: searchVal,
       category: filterOpts.category,
       status: filterOpts.status,
@@ -64,6 +69,7 @@ const ManageEvents = () => {
       toDate: filterOpts.toDate,
     });
     if (!result || !result.events) return;
+    paging.setTotal(result.total ?? result.events.length);
     const updatedEvents = result.events.map(event => {
       const fromDate = new Date(event.From);
       const toDate = new Date(event.To);
@@ -108,7 +114,8 @@ const ManageEvents = () => {
 
   useEffect(() => {
     fetchEvents(debouncedSearchTerm, filters);
-  }, [debouncedSearchTerm, filters.category, filters.status, filters.fromDate, filters.toDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm, filters.category, filters.status, filters.fromDate, filters.toDate, paging.fetchKey]);
   const [deleteId, setDeleteId] = useState(null);
   const settingsRef = useRef();
   const filtersRef = useRef();
@@ -228,6 +235,7 @@ const ManageEvents = () => {
 
         {/* Event Table */}
         <CustomTable
+          pagination={paging.props}
           cols={[
             { key: "Name", label: "Event Name", filterable: true },
             { key: "FormattedFromTime", label: "From", filterable: true },

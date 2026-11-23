@@ -8,6 +8,7 @@ export const useOptions = () => {
   return {
     categories: options.CategoriesList || [],
     position: options.PositionList || [],
+    skills: options.SkillsList || [], // [{ Id, Name, Count }]
     loading,
     errors,
     refresh, // pass a key like 'suppliers' to refresh only that

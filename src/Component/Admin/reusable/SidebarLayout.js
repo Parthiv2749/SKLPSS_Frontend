@@ -6,6 +6,7 @@ import {
   Image,
   Users,
   UserCheck,
+  Landmark,
   Menu,
   X,
   Settings as SettingsIcon,
@@ -76,7 +77,7 @@ const SidebarLayout = ({ children }) => {
           </div>
 
           {/* Sidebar Links */}
-          <nav className="flex flex-col gap-2 px-2 mt-2 sm:mt-4">
+          <nav className="flex flex-col gap-2 px-2 mt-2 sm:mt-4 pb-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-scroll">
             <SidebarLink
               icon={<Home />}
               label="Dashboard"
@@ -110,6 +111,14 @@ const SidebarLayout = ({ children }) => {
               icon={<Users />}
               label="Members"
               to="/Admin/Members"
+              collapsed={isCollapsed && !isMobile}
+              isMobile={isMobile}
+              setIsCollapsed={setIsCollapsed}
+            />
+            <SidebarLink
+              icon={<Landmark />}
+              label="Committee"
+              to="/Admin/Committee"
               collapsed={isCollapsed && !isMobile}
               isMobile={isMobile}
               setIsCollapsed={setIsCollapsed}

@@ -7,6 +7,8 @@ import MeetingModal from "./MeetingModal";
 import MeetingNotesPanel from "./MeetingNotesPanel";
 import DeleteConfirmation from "../reusable/DeleteConfirmation";
 import useDebounce from "../../../hooks/useDebounce";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
+import { PaginationBar } from "../reusable/CustomTable";
 
 const MeetingManagement = () => {
   const [meetings, setMeetings] = useState([]);
@@ -21,12 +23,15 @@ const MeetingManagement = () => {
 
   const debouncedSearchTerm = useDebounce(searchTerm, 400);
 
+  const paging = useServerPagination([debouncedSearchTerm, filters.status]);
+
   const fetchMeetings = async (titleVal = debouncedSearchTerm, statusVal = filters.status) => {
     const res = await axios.get(
       `${process.env.REACT_APP_NETWORK}/meeting`,
       {
         params: {
-          limit: 1000,
+          offset: paging.offset,
+          limit: paging.pageSize,
           title: titleVal || undefined,
           status: statusVal || undefined,
         },
@@ -36,11 +41,13 @@ const MeetingManagement = () => {
       }
     );
     setMeetings(res.data.data);
+    paging.setTotal(res.data.total_count ?? res.data.data.length);
   };
 
   useEffect(() => {
     fetchMeetings(debouncedSearchTerm, filters.status);
-  }, [debouncedSearchTerm, filters.status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm, filters.status, paging.fetchKey]);
 
   const handleDelete = async () => {
     await axios.delete(
@@ -130,6 +137,7 @@ const MeetingManagement = () => {
 
         {viewMode === "table" ? (
           <CustomTable
+            pagination={paging.props}
             cols={[
               { key: "title", label: "Title" },
               { key: "status", label: "Status" },
@@ -169,7 +177,8 @@ const MeetingManagement = () => {
             }))}
           />
         ) : (
-          /* Card View Grid */
+          <>
+          {/* Card View Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {meetings.map((m) => {
               const statusColors = {
@@ -249,6 +258,10 @@ const MeetingManagement = () => {
               </div>
             )}
           </div>
+          <div className="mt-4 border border-gray-200 rounded-xl overflow-hidden">
+            <PaginationBar {...paging.props} />
+          </div>
+          </>
         )}
 
         {showModal && (

@@ -7,6 +7,7 @@ import MemberModal from "../Member-Management/MemberModal";
 import axios from "axios";
 import { useOptions } from "../../../hooks/useOptions";
 import useDebounce from "../../../hooks/useDebounce";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
 
 const ManageGuests = () => {
   const [members, setMembers] = useState([]);
@@ -96,6 +97,7 @@ const ManageGuests = () => {
       Island: "",
       District: "",
       Occupation: "",
+      Skills: [],
     });
   };
 
@@ -152,21 +154,24 @@ const ManageGuests = () => {
         }
       );
 
-      setMembers((prev) => prev.filter((m) => m.Id !== id));
       setDeleteTarget(null);
+      setRefreshKey((k) => k + 1); // reload from the server
     } catch (error) {
       console.error("Error deleting guest:", error);
       alert("Failed to delete guest. Please try again.");
     }
   };
 
+  const paging = useServerPagination([debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, filters.Gender]);
+
   useEffect(() => {
     async function fetchMembers() {
       try {
         const response = await axios.get(`${process.env.REACT_APP_NETWORK}/getMemberList`, {
           params: {
-            limit: 10000,
-            position: 6, // Fixed to only query Guests
+            limit: paging.pageSize,
+            offset: paging.offset,
+            positionType: "guest", // only people whose designation is of type Guest
             name: debouncedSearchTerm || undefined,
             contact: debouncedContactFilter || undefined,
             email: debouncedEmailFilter || undefined,
@@ -181,12 +186,14 @@ const ManageGuests = () => {
           data = JSON.parse(data);
         }
         setMembers(data);
+        paging.setTotal(totalFromResponse(response, data.length));
       } catch (error) {
         console.error("Error fetching guests:", error);
       }
     }
     fetchMembers();
-  }, [debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, filters.Gender, refreshKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, filters.Gender, refreshKey, paging.fetchKey]);
 
   return (
     <SidebarLayout>
@@ -260,6 +267,7 @@ const ManageGuests = () => {
 
         {/* Table */}
         <CustomTable
+          pagination={paging.props}
           cols={[
             { key: "Id", label: "ID" },
             { key: "Fname", label: "Name", filterable: true },

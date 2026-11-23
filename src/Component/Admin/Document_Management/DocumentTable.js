@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { FaTrash, FaDownload, FaEdit } from "react-icons/fa";
 import CustomTable from "../reusable/CustomTable";
 
@@ -12,12 +12,22 @@ const DocumentTable = ({
   setFilters,
   showFiltersRow,
   setShowFiltersRow,
+  pagination,
 }) => {
-  const categoryOptions = [...new Set(documents.map((d) => d.Category).filter(Boolean))];
-  const statusOptions = [...new Set(documents.map((d) => d.Status).filter(Boolean))];
+  // The table only holds one page, so remember every category/status seen so the filter lists stay complete
+  const [seen, setSeen] = useState({ categories: [], statuses: [] });
+  useEffect(() => {
+    setSeen((prev) => ({
+      categories: [...new Set([...prev.categories, ...documents.map((d) => d.Category).filter(Boolean)])],
+      statuses: [...new Set([...prev.statuses, ...documents.map((d) => d.Status).filter(Boolean)])],
+    }));
+  }, [documents]);
+  const categoryOptions = seen.categories;
+  const statusOptions = seen.statuses;
 
   return (
     <CustomTable
+      pagination={pagination}
       cols={[
         { key: "DocumentName", label: "Document Name", filterable: true },
         { key: "Category", label: "Type", filterable: true },

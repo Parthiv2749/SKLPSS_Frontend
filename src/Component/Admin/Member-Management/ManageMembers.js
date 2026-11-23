@@ -7,9 +7,17 @@ import MemberModal from "../Member-Management/MemberModal";
 import axios from "axios";
 import { useOptions } from "../../../hooks/useOptions";
 import useDebounce from "../../../hooks/useDebounce";
+import useServerPagination, { totalFromResponse } from "../../../hooks/useServerPagination";
 import { QRCodeSVG } from "qrcode.react";
 
-const ManageMembers = () => {
+const TYPE_LABELS = {
+  member: { title: "Member Management", singular: "Member", add: "Add New Member" },
+  committee: { title: "Committee Management", singular: "Committee Member", add: "Add Committee Member" },
+};
+
+// type: "member" | "committee" - which kind of designation this screen lists
+const ManageMembers = ({ type = "member" }) => {
+  const labels = TYPE_LABELS[type] || TYPE_LABELS.member;
   const [members, setMembers] = useState([]);
   const [formData, setFormData] = useState(null);
   const [mode, setMode] = useState(""); 
@@ -26,6 +34,7 @@ const ManageMembers = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [contactFilter, setContactFilter] = useState("");
   const [emailFilter, setEmailFilter] = useState("");
+  const [skillFilter, setSkillFilter] = useState("");
   const [visibleColumns, setVisibleColumns] = useState({
     Id: false,
     Fname: true,
@@ -34,6 +43,7 @@ const ManageMembers = () => {
     Contact: true,
     Email: true,
     Position: true,
+    Skills: false,
   });
 
   const [showSettings, setShowSettings] = useState(false);
@@ -59,19 +69,22 @@ const ManageMembers = () => {
   const debouncedSearchTerm = useDebounce(searchTerm, 400);
   const debouncedContactFilter = useDebounce(contactFilter, 400);
   const debouncedEmailFilter = useDebounce(emailFilter, 400);
+  const debouncedSkillFilter = useDebounce(skillFilter, 400);
 
   const { position = [], refresh } = useOptions();
 
-  const designationOptions = position.filter((p) => p[0] !== 6).map((p) => p[0]);
+  // position rows: [id, name, parent, sortOrder, isVisible, type]
+  const designationOptions = position.filter((p) => p[5] === type).map((p) => p[0]);
 
   useEffect(() => {
     if (showArrangeModal) {
-      const mapped = position.map(([id, name, parentId, sortOrder = 0, isVisible = true]) => ({
+      const mapped = position.map(([id, name, parentId, sortOrder = 0, isVisible = true, posType = "member"]) => ({
         Id: id,
         Name: name,
         Parent: parentId,
         SortOrder: sortOrder,
-        IsVisible: isVisible
+        IsVisible: isVisible,
+        Type: posType
       })).sort((a, b) => a.SortOrder - b.SortOrder);
       
       setLocalPositions(mapped);
@@ -140,7 +153,8 @@ const ManageMembers = () => {
           Id: p.Id,
           Name: p.Name,
           SortOrder: p.SortOrder,
-          IsVisible: p.IsVisible
+          IsVisible: p.IsVisible,
+          Type: p.Type
         })),
         {
           headers: {
@@ -245,6 +259,7 @@ const ManageMembers = () => {
       Island: "",
       District: "",
       Occupation: "",
+      Skills: [],
     });
   };
 
@@ -258,17 +273,10 @@ const ManageMembers = () => {
     setMode("");
   };
 
-  const handleSaveForm = (savedData) => {
-    const dataToSave = savedData || formData;
-    if (mode === "edit") {
-      const updated = members.map((m) =>
-        m.Id === dataToSave.Id ? dataToSave : m
-      );
-      setMembers(updated);
-    } else if (mode === "add") {
-      setMembers((prev) => [...prev, dataToSave]);
-    }
+  const handleSaveForm = () => {
     handleCancelForm();
+    // Reload the current page from the server so the table always shows the saved data
+    paging.reload();
   };
 
   const handleDelete = async (id) => {
@@ -282,9 +290,9 @@ const ManageMembers = () => {
         }
       );
 
-      // Update frontend state only if backend deletion succeeds
-      setMembers((prev) => prev.filter((m) => m.Id !== id));
+      // Reload from the server only if backend deletion succeeded
       setDeleteTarget(null);
+      paging.reload();
     } catch (error) {
       console.error("Error deleting member:", error);
       alert("Failed to delete member. Please try again.");
@@ -292,16 +300,20 @@ const ManageMembers = () => {
   };
 
 
+  const paging = useServerPagination([debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, debouncedSkillFilter, filters.Position, filters.Gender, type]);
+
   useEffect(() => {
     async function fetchMembers() {
       try {
         const response = await axios.get(`${process.env.REACT_APP_NETWORK}/getMemberList`, {
           params: {
-            limit: 10000,
-            excludePosition: 6,
+            limit: paging.pageSize,
+            offset: paging.offset,
+            positionType: type,
             name: debouncedSearchTerm || undefined,
             contact: debouncedContactFilter || undefined,
             email: debouncedEmailFilter || undefined,
+            skill: debouncedSkillFilter || undefined,
             position: filters.Position || undefined,
             gender: filters.Gender || undefined,
           },
@@ -314,18 +326,20 @@ const ManageMembers = () => {
           data = JSON.parse(data);
         }
         setMembers(data);
+        paging.setTotal(totalFromResponse(response, data.length));
       } catch (error) {
         console.error("Error fetching members:", error);
       }
     }
     fetchMembers();
-  }, [debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, filters.Position, filters.Gender]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm, debouncedContactFilter, debouncedEmailFilter, debouncedSkillFilter, filters.Position, filters.Gender, type, paging.fetchKey]);
 
   return (
     <SidebarLayout>
       <div className="w-full bg-[#FDF8F3] p-2 pb-0 min-h-[550px]">
         <div className="flex justify-between items-center mb-6 ">
-          <h1 className="text-2xl font-semibold">Member Management</h1>
+          <h1 className="text-2xl font-semibold">{labels.title}</h1>
           <div className="flex gap-2">
             <button
               onClick={() => setShowArrangeModal(true)}
@@ -337,7 +351,7 @@ const ManageMembers = () => {
               onClick={handleAddClick}
               className="bg-[#F48F0F] text-white md:px-4 px-2 py-1 md:py-2 rounded-xl hover:opacity-90 transition-opacity font-medium text-sm cursor-pointer"
             >
-              Add New Member
+              {labels.add}
             </button>
           </div>
         </div>
@@ -364,6 +378,7 @@ const ManageMembers = () => {
                       Contact: "Mobile",
                       Email: "Email",
                       Position: "Designation",
+                      Skills: "Skills",
                     };
                     return (
                       <div
@@ -402,6 +417,7 @@ const ManageMembers = () => {
         {/* Table */}
         
         <CustomTable
+          pagination={paging.props}
           cols={[
             { key: "Id", label: "ID" },
             { key: "Fname", label: "Name", filterable: true },
@@ -410,6 +426,7 @@ const ManageMembers = () => {
             { key: "Contact", label: "Mobile", filterable: true },
             { key: "Email", label: "Email", filterable: true },
             { key: "Position", label: "Designation", filterable: true },
+            { key: "Skills", label: "Skills", filterable: true },
           ]}
 
           rows={filteredMembers.map((m) => ({
@@ -417,6 +434,7 @@ const ManageMembers = () => {
             Fname: [m.Fname, m.MName, m.LName].filter(Boolean).join(" "),
             Gender: m.Gender === "M" ? "Male" : m.Gender === "F" ? "Female" : "Other",
             Position: getPositionName(m.Position),
+            Skills: (m.Skills || []).join(", "),
             actions: (
               <>
                 <FaIdCard
@@ -511,8 +529,19 @@ const ManageMembers = () => {
                 </select>
               );
             }
+            if (col.key === "Skills") {
+              return (
+                <input
+                  type="text"
+                  placeholder="Filter skill..."
+                  className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white"
+                  value={skillFilter}
+                  onChange={(e) => setSkillFilter(e.target.value)}
+                />
+              );
+            }
             if (col.key === "actions") {
-              if (filters.Position || filters.Gender || searchTerm || contactFilter || emailFilter) {
+              if (filters.Position || filters.Gender || searchTerm || contactFilter || emailFilter || skillFilter) {
                 return (
                   <button
                     onClick={() => {
@@ -520,6 +549,7 @@ const ManageMembers = () => {
                       setSearchTerm("");
                       setContactFilter("");
                       setEmailFilter("");
+                      setSkillFilter("");
                     }}
                     className="text-xs text-[#F48F0F] hover:underline font-semibold"
                   >
@@ -647,6 +677,7 @@ const ManageMembers = () => {
                     <thead className="bg-[#EDE4DC] text-[#292929]">
                       <tr>
                         <th className="px-4 py-2.5 font-bold">Designation</th>
+                        <th className="px-4 py-2.5 font-bold text-center w-[140px]">Type</th>
                         <th className="px-4 py-2.5 font-bold text-center w-[120px]">Order</th>
                         <th className="px-4 py-2.5 font-bold text-center w-[120px]">Visible</th>
                         <th className="px-4 py-2.5 font-bold text-center w-[120px]">Actions</th>
@@ -666,6 +697,21 @@ const ManageMembers = () => {
                             ) : (
                               <span>{p.Name}</span>
                             )}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <select
+                              value={p.Type}
+                              onChange={(e) =>
+                                setLocalPositions((prev) =>
+                                  prev.map((x) => (x.Id === p.Id ? { ...x, Type: e.target.value } : x))
+                                )
+                              }
+                              className="border border-gray-200 rounded-lg px-2 py-1 text-xs bg-white focus:border-[#F48F0F] outline-none cursor-pointer"
+                            >
+                              <option value="committee">Committee</option>
+                              <option value="member">Member</option>
+                              <option value="guest">Guest</option>
+                            </select>
                           </td>
                           <td className="px-4 py-3 text-center">
                             <div className="flex justify-center items-center gap-1.5">

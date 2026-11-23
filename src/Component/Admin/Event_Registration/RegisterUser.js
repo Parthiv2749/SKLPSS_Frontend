@@ -3,6 +3,8 @@ import { FaSearch } from "react-icons/fa";
 import { UserPlus, X } from "lucide-react";
 import SidebarLayout from "../reusable/SidebarLayout";
 import CustomTable from "../reusable/CustomTable";
+import { COUNTRY_CODES, buildPhone, validateNational } from "../../../utils/phone";
+import { apiErrorMessage } from "../../../utils/apiError";
 import axios from "axios";
 import { QRCodeSVG } from "qrcode.react";
 import useDebounce from "../../../hooks/useDebounce";
@@ -20,6 +22,7 @@ export default function RegisterUser() {
   const [showModal, setShowModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [phoneCode, setPhoneCode] = useState("+248");
   const [memberId, setMemberId] = useState("");
   
   // Registration result states
@@ -114,12 +117,18 @@ export default function RegisterUser() {
       return;
     }
 
+    const phoneError = validateNational(phoneCode, phoneNumber);
+    if (phoneError) {
+      setErrorMsg(phoneError);
+      return;
+    }
+
     setIsRegistering(true);
     setErrorMsg("");
     setQrToken(null);
 
     try {
-      let url = `${process.env.REACT_APP_NETWORK}/register_event/${selectedEvent.ID}?phone_number=${encodeURIComponent(phoneNumber)}`;
+      let url = `${process.env.REACT_APP_NETWORK}/register_event/${selectedEvent.ID}?phone_number=${encodeURIComponent(buildPhone(phoneCode, phoneNumber))}`;
       if (memberId) {
         url += `&member_id=${encodeURIComponent(memberId)}`;
       }
@@ -140,11 +149,7 @@ export default function RegisterUser() {
         setErrorMsg("Registration successful but no QR token returned form server.");
       }
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.detail) {
-        setErrorMsg(err.response.data.detail);
-      } else {
-        setErrorMsg("An error occurred during registration. Please try again.");
-      }
+      setErrorMsg(apiErrorMessage(err, "An error occurred during registration. Please try again."));
     } finally {
       setIsRegistering(false);
     }
@@ -324,14 +329,25 @@ export default function RegisterUser() {
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Phone Number <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="tel"
-                        value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
-                        placeholder="e.g. 555-0199"
-                        required
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F48F0F] focus:border-transparent transition text-sm"
-                      />
+                      <div className="flex gap-2">
+                        <select
+                          value={phoneCode}
+                          onChange={(e) => setPhoneCode(e.target.value)}
+                          className="w-2/5 px-2 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#F48F0F] text-sm"
+                        >
+                          {COUNTRY_CODES.map((c) => (
+                            <option key={c.code} value={c.code}>{c.label}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="tel"
+                          value={phoneNumber}
+                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          placeholder={phoneCode === "+248" ? "e.g. 2500343" : "e.g. 9876543210"}
+                          required
+                          className="w-3/5 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F48F0F] focus:border-transparent transition text-sm"
+                        />
+                      </div>
                     </div>
 
                     <div>

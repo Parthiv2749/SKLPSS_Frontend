@@ -4,7 +4,8 @@ import axios from "axios";
 // List of option paths
 const OPTION_PATHS = {
   CategoriesList: "CategoryList",
-  PositionList: "PositionList"
+  PositionList: "PositionList",
+  SkillsList: "SkillList"
 };
 
 const OptionsContext = createContext();

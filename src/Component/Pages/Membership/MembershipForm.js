@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import Back from "../../UI/Back_button/Back";
 import { useNavigate } from "react-router-dom";
+import { COUNTRY_CODES, buildPhone, validateNational } from "../../../utils/phone";
+import { apiErrorMessage } from "../../../utils/apiError";
 import axios from "axios";
 
 const MembershipForm = () => {
@@ -8,7 +10,7 @@ const MembershipForm = () => {
   const [form, setForm] = useState({
     name: "",
     email: "",
-    mobileCode: "",
+    mobileCode: "+248",
     mobileNumber: "",
     gender: "",
     dob: "",
@@ -24,15 +26,12 @@ const MembershipForm = () => {
   const validate = () => {
     const newErrors = {};
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    // Allows 7 to 15 digits for international / Seychelles numbers
-    const phoneRegex = /^[0-9]{7,15}$/;
 
     if (!form.name.trim()) newErrors.name = "Name is required.";
     if (!form.email || !emailRegex.test(form.email))
       newErrors.email = "Valid email is required.";
-    if (!form.mobileCode.trim()) newErrors.mobileCode = "Code is required.";
-    if (!form.mobileNumber || !phoneRegex.test(form.mobileNumber))
-      newErrors.mobileNumber = "Enter a valid phone number (7-15 digits).";
+    const phoneError = validateNational(form.mobileCode, form.mobileNumber);
+    if (phoneError) newErrors.mobileNumber = phoneError;
     if (!form.gender) newErrors.gender = "Please select gender.";
     if (!form.dob) newErrors.dob = "Date of birth is required.";
 
@@ -58,7 +57,7 @@ const MembershipForm = () => {
       const LName = nameParts.slice(1).join(" ") || "Samaj";
 
       const genderCode = form.gender === "male" ? "M" : "F";
-      const fullContact = `${form.mobileCode}${form.mobileNumber}`;
+      const fullContact = buildPhone(form.mobileCode, form.mobileNumber);
 
       // Build form data payload for FastAPI Form parameters
       const payload = new FormData();
@@ -83,12 +82,12 @@ const MembershipForm = () => {
       navigate(-1);
     } catch (error) {
       console.error("Registration error:", error);
-      const serverMessage = error.response?.data?.detail;
-      // If Contact unique constraint check fails
-      if (serverMessage && (serverMessage.includes("unique") || serverMessage.includes("exists"))) {
+      if (error.response?.status === 409) {
         setErrors({ mobileNumber: "This phone number is already registered." });
+      } else if (error.response?.status === 422 && /phone/i.test(apiErrorMessage(error, ""))) {
+        setErrors({ mobileNumber: "Enter a valid phone number." });
       } else {
-        alert(serverMessage || "Registration failed. Please check your inputs and try again.");
+        alert(apiErrorMessage(error, "Registration failed. Please check your inputs and try again."));
       }
     } finally {
       setIsSubmitting(false);
@@ -153,20 +152,23 @@ const MembershipForm = () => {
               Mobile Number
             </label>
             <div className="flex gap-3">
-              <input
-                type="text"
+              <select
                 name="mobileCode"
-                placeholder="+91"
                 value={form.mobileCode}
                 onChange={handleChange}
-                className="w-1/4 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#F48F0F]"
-              />
+                className="w-1/3 px-2 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#F48F0F] bg-white"
+              >
+                {COUNTRY_CODES.map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
               <input
                 type="tel"
                 name="mobileNumber"
                 value={form.mobileNumber}
                 onChange={handleChange}
-                className="w-3/4 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#F48F0F]"
+                placeholder={form.mobileCode === "+248" ? "e.g. 2500343" : "e.g. 9876543210"}
+                className="w-2/3 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#F48F0F]"
               />
             </div>
             {errors.mobileCode && (
